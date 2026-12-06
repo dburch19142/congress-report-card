@@ -1,0 +1,41 @@
+<!--
+{"title": "Chuck Schumer will retire in 2028: what his report card shows", "description": "The Senate Democratic leader says his fifth term will be his last. A look at his long career, his C− for this Congress, and why a leader's grade tells only part of the story.", "date": "2026-12-06", "order": 1}
+-->
+<p>Senate Democratic leader [[Charles E. Schumer]] of New York will not run for a sixth term in 2028. He told The New York Times in an interview published on Sunday, December 6, 2026, and his office confirmed the decision to the Associated Press and ABC News ahead of remarks planned for the same day. "It's time to pass the torch," Schumer, 76, told the Times. "I wanted to do it on my own terms."</p>
+<p>The announcement comes five days after Senate Democrats chose him to lead the 56-seat majority they won in the November midterms. This article looks at the career that is now heading toward its end, what Schumer's record in the current Congress shows, and what his decision sets in motion.</p>
+
+<h2>What he announced</h2>
+<p>Schumer's current term runs until January 3, 2029. He is not resigning and is not giving up the leadership. He will become Senate Majority Leader when the new Congress begins in January 2027 and plans to serve out the full term.</p>
+<p>The timing was deliberate. On Tuesday, December 1, Senate Democrats held a closed-door, secret-ballot leadership election, and Schumer defeated Senator [[Chris Van Hollen]] of Maryland 38 to 12. Van Hollen ran on the need for generational change and had support from progressive groups and several incoming senators. Schumer told the Times he kept his retirement plans to himself until that vote was over, because he wanted to show that his colleagues supported him.</p>
+<p>He said he would spend his last two years helping colleagues, "the new ones particularly, but the older ones too," and working to grow the Democratic majority in 2028. He did not endorse anyone to succeed him, either in his Senate seat or as party leader.</p>
+
+<h2>Half a century in elected office</h2>
+<p>Schumer has not lost an election since he won a seat in the New York State Assembly in 1974, at age 23. He was elected to the U.S. House in 1980 and represented parts of Brooklyn and Queens for 18 years. In 1998 he won the Senate seat he still holds, and New York voters have re-elected him four times since.</p>
+<p>He has led Senate Democrats since 2017. He was Minority Leader until 2021, Majority Leader from 2021 to 2025, and Minority Leader again in the 119th Congress after Republicans won the Senate in 2024. In January he will be Majority Leader for a second time.</p>
+
+<h2>His report card this Congress</h2>
+<p>Congress Report Card grades every member on three parts of the public record: how often they vote, the bills they write and how far those bills get, and the bills they cosponsor. Here is how Schumer's record for the 119th Congress compares with the typical senator's.</p>
+<table>
+  <thead><tr><th>Measure</th><th>Schumer</th><th>Typical senator</th></tr></thead>
+  <tbody>
+    <tr><td>Roll-call votes cast</td><td>948 of 952 (99.6%)</td><td>Missed 24</td></tr>
+    <tr><td>Bills sponsored</td><td>26</td><td>52</td></tr>
+    <tr><td>Bills past introduction</td><td>1 (committee action)</td><td>—</td></tr>
+    <tr><td>Bills cosponsored</td><td>106</td><td>149</td></tr>
+    <tr><td>Overall grade</td><td>C− (71 out of 100)</td><td>—</td></tr>
+  </tbody>
+</table>
+<p>The "typical senator" figures are medians across all 100 senators.</p>
+<p>Attendance is the strongest part of Schumer's record. He has missed only four of the Senate's 952 roll-call votes this Congress, far fewer than the typical senator, and his attendance score is near the top of the chamber.</p>
+<p>His bill scores are what pull the grade down. Schumer has sponsored 26 bills this Congress, half as many as the typical senator. Only one has moved past introduction: a bill that would bar the Justice Department from using federal funds to make personal payments to the President on certain claims, which has seen committee action. None has passed the Senate. When bills are weighted by how far they got, that places him above only about 5% of senators. His 106 cosponsorships put him above about 9%.</p>
+<p>Put together, those scores give him a C−, which ranks 80th of the 100 senators. New York's other senator, [[Kirsten E. Gillibrand]], has a B.</p>
+
+<h2>Why a leader's grade looks low</h2>
+<p>Schumer's report card follows the same pattern as nearly every congressional leader's. A party leader's job is to run the chamber or the opposition: deciding what comes to the floor, negotiating with the other chamber and the White House, and keeping the caucus together on close votes. Little of that work leaves a trail of sponsored bills, and major legislation usually carries a committee chair's name even when the leader negotiated the final deal. Leaders also tend to stay off cosponsor lists so they don't appear to favor one colleague's bill over another's.</p>
+<p>Senate Majority Leader [[John Thune]] shows the same thing from the other side of the aisle. His attendance is nearly perfect, but he has cosponsored only 42 bills, and his grade is a C. <a href="why-party-leaders-score-low.html">Why party leaders score low on bills</a> explains the pattern in more detail.</p>
+<p>Congress Report Card does not adjust grades for leadership roles, because any adjustment would mean judging whose job deserves special treatment. That keeps the grades simple and the same for everyone, but it means Schumer's C− says that he rarely writes or cosponsors bills, which is accurate. It does not measure his influence over what the Senate passes, which is far greater than his bill counts suggest.</p>
+
+<h2>What his decision sets in motion</h2>
+<p>Two contests now begin. The first is for Schumer's Senate seat, which will be open in 2028. News reports have named Representative [[Alexandria Ocasio-Cortez]] as a possible candidate in what could be a crowded Democratic primary. The second is for the leadership of Senate Democrats after Schumer, a race that the challenge from Van Hollen may already have previewed.</p>
+<p>Schumer's report card will keep updating every night through the rest of his term. When the 120th Congress begins in January, his record as Majority Leader will start fresh, and this site will grade it by the same rules as every other member's.</p>
+<p class="more">See <a href="../members/S000148.html">Schumer's full report card</a>, or read <a href="how-to-read-a-report-card.html">how to read a congressional report card</a> for a walkthrough of what each score means.</p>
