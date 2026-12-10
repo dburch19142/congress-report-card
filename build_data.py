@@ -19,6 +19,7 @@ weighting can be adjusted in the browser. See site/app.js (GRADING).
 """
 import argparse
 import csv
+import functools
 import http.client
 import io
 import json
@@ -31,7 +32,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+# The Congress the site covers. main() replaces this with pick_congress(): the Congress in
+# session today, once Voteview has posted enough of its roll calls, otherwise the one before.
+# Set the environment variable CONGRESS (for example CONGRESS=120) to force a number.
 CONGRESS = 119
+FIRST_YEAR = 1789          # the 1st Congress met in 1789; each Congress lasts two years
+MIN_ROLL_CALLS = 10        # wait until each chamber has held this many roll calls in a new Congress
 ROOT = Path(__file__).parent
 CACHE = ROOT / ".cache"
 CACHE_MAX_AGE = 20 * 3600  # seconds; lets an interrupted run resume, but each day's build is fresh
@@ -73,6 +79,12 @@ def fetch(url, retries=4):
     raise RuntimeError(f"giving up on {url}")
 
 
+@functools.lru_cache(maxsize=8)
+def voteview(path):
+    """A Voteview file, fetched once per run (choosing the Congress and loading votes share them)."""
+    return fetch(f"{VOTEVIEW}/{path}")
+
+
 def cached_json(key, url):
     path = CACHE / f"{key}.json"
     if path.exists() and time.time() - path.stat().st_mtime < CACHE_MAX_AGE:
@@ -111,11 +123,53 @@ def load_roster():
     return roster
 
 
+# ---------------------------------------------------------------- which Congress
+
+def congress_on(day):
+    """The Congress in session on a date. A new one starts at noon on January 3 of each odd year."""
+    year = day.year if (day.year % 2 == 0 or (day.month, day.day) >= (1, 3)) else day.year - 1
+    return (year - FIRST_YEAR) // 2 + 1
+
+
+def roll_calls_posted(congress):
+    """How many roll calls Voteview has posted for each chamber of a Congress (0 if none yet)."""
+    counts = {}
+    for ch, prefix in (("House", "H"), ("Senate", "S")):
+        try:
+            rows = csv.DictReader(io.StringIO(voteview(f"votes/{prefix}{congress}_votes.csv")))
+            # A missing file can also come back as a web page instead of a 404; count that as none.
+            counts[ch] = len({row["rollnumber"] for row in rows}) if "rollnumber" in (rows.fieldnames or []) else 0
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            counts[ch] = 0
+    return counts
+
+
+def pick_congress(today=None):
+    """The current Congress once its vote data is ready, otherwise the previous one.
+
+    Between January 3 and the first few votes of a new Congress, Voteview has no files (or
+    almost empty ones) for it, so grading it would fail or give meaningless grades. Until each
+    chamber has MIN_ROLL_CALLS roll calls posted, keep showing the previous Congress.
+    """
+    forced = os.environ.get("CONGRESS")
+    if forced:
+        return int(forced)
+    current = congress_on(today or datetime.now(timezone.utc).date())
+    counts = roll_calls_posted(current)
+    if min(counts.values()) >= MIN_ROLL_CALLS:
+        return current
+    print(f"  {current}th Congress not ready yet (House {counts['House']}, Senate {counts['Senate']} "
+          f"roll calls posted; need {MIN_ROLL_CALLS} each); using the {current - 1}th")
+    return current - 1
+
+
 # ---------------------------------------------------------------- votes
 
 def load_attendance():
     """Returns {bioguide: {...}} and per-chamber roll-call totals."""
-    members_csv = fetch(f"{VOTEVIEW}/members/HS{CONGRESS}_members.csv")
+    members_csv = voteview(f"members/HS{CONGRESS}_members.csv")
     icpsr_to_bio = {}
     for row in csv.DictReader(io.StringIO(members_csv)):
         if row["bioguide_id"]:
@@ -123,7 +177,7 @@ def load_attendance():
 
     stats, totals = {}, {}
     for ch, prefix in (("House", "H"), ("Senate", "S")):
-        votes_csv = fetch(f"{VOTEVIEW}/votes/{prefix}{CONGRESS}_votes.csv")
+        votes_csv = voteview(f"votes/{prefix}{CONGRESS}_votes.csv")
         rolls = set()
         for row in csv.DictReader(io.StringIO(votes_csv)):
             rolls.add(row["rollnumber"])
@@ -161,7 +215,12 @@ def member_bills(bio, kind, key):
     items, offset = [], 0
     while True:
         url = f"{API}/member/{bio}/{kind}-legislation?format=json&limit=250&offset={offset}&api_key={key}"
-        page = cached_json(f"{CONGRESS}/{bio}-{kind}-{offset}", url)
+        try:
+            page = cached_json(f"{CONGRESS}/{bio}-{kind}-{offset}", url)
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and offset == 0:
+                return items  # a brand-new member Congress.gov hasn't listed yet: no bills so far
+            raise
         batch = page.get(field, [])
         for b in batch:
             if b.get("congress") == CONGRESS and b.get("type"):
@@ -222,6 +281,11 @@ def main():
         print("No CONGRESS_API_KEY set — building attendance only.\n"
               "Get a free key at https://api.congress.gov/sign-up/ for bill data.", file=sys.stderr)
         fetch_bills = False
+
+    global CONGRESS
+    print("Choosing the Congress…")
+    CONGRESS = pick_congress()
+    print(f"  {CONGRESS}th Congress")
 
     print("Loading roster…")
     roster = load_roster()

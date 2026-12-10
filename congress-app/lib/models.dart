@@ -229,8 +229,12 @@ class Report {
   final bool hasBills;
   final List<Member> members;
 
-  String get congressLabel =>
-      '${congress}th Congress${congress == 119 ? ' · 2025–2027' : ''}';
+  /// Each Congress runs two years; the 1st began in 1789, so the 119th is 2025–2027.
+  int get startYear => 1789 + 2 * (congress - 1);
+
+  String get congressLabel => congress > 0
+      ? '${congress}th Congress · $startYear–${startYear + 2}'
+      : 'Congress';
 }
 
 /// `GA5` → `GA-5`, `AK0` → `AK At-large`, `DC0` → `District of Columbia`.
