@@ -806,6 +806,8 @@ def main():
     members = data["members"]
     compute_grades(members)
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8")) if SNAPSHOT.exists() else None
+    if snapshot and snapshot.get("congress", 119) != data["congress"]:
+        snapshot = None  # last digest covered the previous Congress; "since the digest" would mislead
     ctx = build_context(members, snapshot)
 
     for name in ("members", "badges", "states", "articles"):  # start clean so departed members don't linger

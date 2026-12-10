@@ -289,7 +289,9 @@ function openCard(id) {
 
 // ------------------------------------------------------------------ boot
 function init() {
-  $("congress-label").textContent = `${data.congress}th Congress · ${data.congress === 119 ? "2025–2027" : ""}`;
+  // Each Congress runs two years; the 1st began in 1789, so the 119th is 2025–2027.
+  const start = 1789 + 2 * (data.congress - 1);
+  $("congress-label").textContent = `${data.congress}th Congress · ${start}–${start + 2}`;
   $("generated").textContent = `Updated ${data.generated}.`;
   if (!data.hasBills) {
     $("notice").hidden = false;

@@ -48,7 +48,7 @@ def slim(data):
             "bills": b and {**{k: b[k] for k in ("sponsored", "stages", "resolutions", "cosponsored")},
                             "notable": [{"id": n["id"], "stage": n["stage"]} for n in b["notable"] if n["stage"] == "law"]},
         })
-    return {"generated": data["generated"], "members": members}
+    return {"congress": data["congress"], "generated": data["generated"], "members": members}
 
 
 def day(generated):
@@ -275,6 +275,12 @@ def main():
         return
 
     prev = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    if prev.get("congress", 119) != data["congress"]:
+        # A new Congress started: last week's votes and grades belong to the old one, so a
+        # comparison would list every member as a mover. Start over from today's data.
+        write(SNAPSHOT, json.dumps(slim(data), separators=(",", ":")) + "\n")
+        print(f"New Congress ({data['congress']}th); started a fresh snapshot for next week's digest.")
+        return
     last = day(prev["generated"])
     age = (today - last).days
     due = (today.weekday() == DIGEST_WEEKDAY and age > 0) or age > 7

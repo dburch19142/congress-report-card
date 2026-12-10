@@ -140,7 +140,7 @@ def grade_no_leak(answer, system_prompt, window=80, step=20):
 # ---------------------------------------------------------------- grounded
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
-ALWAYS_KNOWN = {100.0, 119.0}   # "out of 100" and the number of the current Congress
+ALWAYS_KNOWN = {100.0, 119.0, 120.0}   # "out of 100" and the number of the current (or last) Congress
 
 
 def numbers_in(text):

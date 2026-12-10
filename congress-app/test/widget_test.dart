@@ -536,4 +536,11 @@ void main() {
       expect(find.text('119th Congress · 2025–2027'), findsOneWidget);
     });
   });
+
+  test('congress label works out the years for any Congress', () {
+    Report report(int congress) =>
+        Report(congress: congress, generated: '', hasBills: true, members: const []);
+    expect(report(119).congressLabel, '119th Congress · 2025–2027');
+    expect(report(120).congressLabel, '120th Congress · 2027–2029');
+  });
 }
