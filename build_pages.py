@@ -29,6 +29,7 @@ from build_data import OUT as DATA_FILE, ROOT
 
 SITE = ROOT / "site"
 ARTICLES = ROOT / "articles"
+WRITEUPS = ROOT / "writeups"
 SNAPSHOT = ROOT / "digest_snapshot.json"
 SITE_URL = "https://congressreportcard.org"
 
@@ -426,6 +427,7 @@ def member_page(m, data, ctx):
     title = f"{m['name']} ({party}, {district(m)}): Grade {m['grade']} | Congress Report Card"
     text = summary(m, congress)
     compare = "".join(f"<p>{p}</p>" for p in comparison(m, ctx))
+    writeup = ctx.get("writeups", {}).get(m["id"])
     robots = '\n  <meta name="robots" content="noindex">' if m["score"] is None else ""
     description = (f"{m['name']} ({party}, {district(m)}) gets a grade of {m['grade']} for the "
                    f"{ordinal(congress)} Congress, based on vote attendance, bills written and bills supported.")
@@ -510,6 +512,7 @@ def member_page(m, data, ctx):
         {subject("cosponsored", m, cosponsored)}
       </div>
       {f'<div class="advanced"><h4>Bills that advanced</h4><ul class="notable">{notable}</ul></div>' if notable else ''}
+      {f'<section class="writeup"><h2>What stands out</h2>{writeup["body"]}<p class="fineprint">Written {long_date(writeup["written"])}. The figures above update nightly; this commentary does not.</p></section>' if writeup else ''}
       {f'<section class="compare"><h2>How {e(m["last"])} compares</h2>{compare}</section>' if compare else ''}
 
       <div class="ad-slot" data-ad="member"></div>
@@ -742,6 +745,19 @@ def load_articles():
     return sorted(out, key=lambda a: (a["date"], a.get("order", 0)), reverse=True)
 
 
+def load_writeups():
+    """Hand-written commentary for member pages: writeups/<member id>.html, a JSON header
+    (name, written) in an HTML comment, then the paragraphs. Members without a file get none."""
+    out = {}
+    for path in sorted(WRITEUPS.glob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        match = re.match(r"\s*<!--(.*?)-->\s*", text, re.S)
+        meta = json.loads(match.group(1))
+        meta["body"] = text[match.end():].strip()
+        out[path.stem] = meta
+    return out
+
+
 def link_members(html, members, prefix="../"):
     """Turns [[Member Name]] into a link to that member's page, or plain text if they have left Congress."""
     ids = {m["name"]: m["id"] for m in members}
@@ -809,6 +825,10 @@ def main():
     if snapshot and snapshot.get("congress", 119) != data["congress"]:
         snapshot = None  # last digest covered the previous Congress; "since the digest" would mislead
     ctx = build_context(members, snapshot)
+    ctx["writeups"] = load_writeups()
+    missing = sorted(set(ctx["writeups"]) - {m["id"] for m in members})
+    if missing:
+        print(f"Write-ups for members no longer in the data (skipped): {', '.join(missing)}")
 
     for name in ("members", "badges", "states", "articles"):  # start clean so departed members don't linger
         shutil.rmtree(SITE / name, ignore_errors=True)
