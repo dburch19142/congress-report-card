@@ -76,6 +76,14 @@ in `members.js` to link to that member's page; if the member has left Congress i
 text. Articles quote figures as of their date and are not updated with the nightly data. The list
 of articles is also written to `articles/articles.json` for the mobile app.
 
+## Member write-ups
+
+Each file in `writeups/` adds a short hand-written paragraph to one member page, under the
+heading "What stands out". Name the file with the member's ID (the same ID as the page, for
+example `writeups/W000788.html`). It starts with a JSON header in an HTML comment (`name` and
+`written`, a date) and then the paragraphs as HTML. Members without a file get no write-up.
+Write-ups are not updated with the nightly data, so keep exact figures to a minimum.
+
 ## Weekly digest and email sign-up
 
 Every Saturday the nightly job also runs `build_digest.py`. It compares the new data with

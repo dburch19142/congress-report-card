@@ -175,8 +175,9 @@ a.button { font-size: 14px; color: var(--ink); background: var(--surface); borde
 .home-nav { margin: -16px 0 24px; }
 
 /* Member page comparisons, state and article pages */
-.compare { margin-top: 8px; }
-.compare p { font-size: 15px; margin: 0 0 10px; }
+.compare, .writeup { margin-top: 8px; }
+.compare p, .writeup p { font-size: 15px; margin: 0 0 10px; }
+.writeup .fineprint { font-size: 13px; margin-top: 4px; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .prose table.members-table { font-size: 14px; width: 100%; }
 .members-table td { white-space: nowrap; }
