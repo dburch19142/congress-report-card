@@ -58,7 +58,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy_try.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,7 +69,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - id: deployment
+      # GitHub sometimes can't list the artifact for a second or two after the upload
+      # ("Found 0 artifact(s)"), which failed the Dec 9 and Dec 11 nightly deploys.
+      # Try once, wait, then try again. Don't use "Re-run failed jobs" for a failed
+      # deploy: the re-run adds a second github-pages artifact and fails on that instead.
+      - id: deploy_try
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before retrying the deploy
+        if: steps.deploy_try.outcome == 'failure'
+        run: sleep 30
+      - id: deploy_retry
+        if: steps.deploy_try.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
   # Skipped along with deploy when the data didn't change.
