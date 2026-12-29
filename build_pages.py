@@ -120,15 +120,18 @@ def from_percentile(p):
 
 
 def compute_grades(members):
+    """Members with no roll-call votes yet get no grade, and other members aren't ranked against them.
+    Otherwise everyone sworn in on January 3 would show an F until the first votes are posted."""
     weights = GRADING["weights"]
-    sponsor = percentile_scorer(members, lambda m: legislative_points(m["bills"]) if m["bills"] else None)
-    cosponsor = percentile_scorer(members, lambda m: m["bills"]["cosponsored"] if m["bills"] else None)
+    ranked = lambda m: m["bills"] and m["votes"]["eligible"]
+    sponsor = percentile_scorer(members, lambda m: legislative_points(m["bills"]) if ranked(m) else None)
+    cosponsor = percentile_scorer(members, lambda m: m["bills"]["cosponsored"] if ranked(m) else None)
     for m in members:
         v = m["votes"]
         m["attendance"] = 1 - v["missed"] / v["eligible"] if v["eligible"] else None
         m["pctl"] = {"sponsored": sponsor(m), "cosponsored": cosponsor(m)}
         m["delegate"] = m["chamber"] == "House" and m["state"] in DELEGATE_STATES
-        m["partial"] = not m["delegate"] and v["eligible"] < v["chamberTotal"] * GRADING["partialTerm"]
+        m["partial"] = not m["delegate"] and 0 < v["eligible"] < v["chamberTotal"] * GRADING["partialTerm"]
         floor = GRADING["attendanceFloor"]
         m["scores"] = {
             "attendance": None if m["attendance"] is None
@@ -208,7 +211,8 @@ def summary(m, congress):
     v, b, last = m["votes"], m["bills"], m["last"]
     out = [f"{m['name']}, {role(m)}."]
     if m["score"] is None:
-        out.append(f"There is not enough data to grade {last} in the {ordinal(congress)} Congress yet.")
+        out.append(f"{last} has no grade for the {ordinal(congress)} Congress. "
+                   f"Grades appear once a member has roll-call votes on record.")
     else:
         out.append(f"{last} earns an overall grade of {m['grade']} ({m['score']:.0f} out of 100) "
                    f"for the {ordinal(congress)} Congress.")
@@ -217,7 +221,7 @@ def summary(m, congress):
                    f"({pct(m['attendance'])}) and missed {v['missed']:,}.")
     else:
         out.append(f"{last} has no recorded roll-call votes this Congress.")
-    if b:
+    if b and m["score"] is not None:
         advanced = b["sponsored"] - b["stages"]["introduced"]
         out.append(f"{last} sponsored {plural(b['sponsored'], 'bill')} and joint resolutions, "
                    f"{count_of(advanced)} of which moved past introduction and "
@@ -258,7 +262,8 @@ def possessive(name):
 
 def build_context(members, snapshot=None):
     """Rankings, medians and last week's grades that the member and state pages compare against."""
-    ctx = {"chamber": {}, "party": {}, "state": {}, "median": {}, "previous": {}, "snapshot_date": None}
+    ctx = {"chamber": {}, "party": {}, "state": {}, "everyone": {}, "median": {}, "previous": {},
+           "snapshot_date": None}
     for chamber in ("House", "Senate"):
         ms = sorted(graded(m for m in members if m["chamber"] == chamber), key=lambda m: -m["score"])
         ctx["chamber"][chamber] = ms
@@ -275,6 +280,9 @@ def build_context(members, snapshot=None):
             ctx["party"].setdefault((chamber, m["party"]), []).append(m)
     for m in sorted(graded(members), key=lambda m: -m["score"]):
         ctx["state"].setdefault(m["state"], []).append(m)
+    # Whole delegations: graded members from highest to lowest score, then those without a grade yet.
+    for m in sorted(members, key=lambda m: (m["score"] is None, -(m["score"] or 0), m["last"])):
+        ctx["everyone"].setdefault(m["state"], []).append(m)
     if snapshot:
         old = copy.deepcopy(snapshot["members"])
         compute_grades(old)
@@ -316,12 +324,14 @@ def comparison(m, ctx):
     delegation = ctx["state"].get(m["state"], [])
     if len(delegation) > 1:
         avg = statistics.mean(x["score"] for x in delegation)
-        senators = sum(1 for x in delegation if x["chamber"] == "Senate")
-        reps = len(delegation) - senators
+        everyone = ctx["everyone"][m["state"]]
+        senators = sum(1 for x in everyone if x["chamber"] == "Senate")
+        reps = len(everyone) - senators
         parts = [plural(senators, "senator")] if senators else []
         parts += [plural(reps, "representative")] if reps else []
-        text = (f"{state_name(m['state'])} has {len(delegation)} members of Congress ({' and '.join(parts)}). "
-                f"Their average score is {avg:.0f}, {a_grade(letter_of(avg))}. ")
+        text = (f"{state_name(m['state'])} has {len(everyone)} members of Congress ({' and '.join(parts)}). "
+                f"{'Their average score' if len(everyone) == len(delegation) else 'The average score of those with a grade'} "
+                f"is {avg:.0f}, {a_grade(letter_of(avg))}. ")
         best = delegation[0]
         text += (f"{last} has the highest score in the delegation." if best is m else
                  f"{last} has the {ordinal(delegation.index(m) + 1)}-highest score in the delegation; "
@@ -431,6 +441,9 @@ def member_page(m, data, ctx):
     robots = '\n  <meta name="robots" content="noindex">' if m["score"] is None else ""
     description = (f"{m['name']} ({party}, {district(m)}) gets a grade of {m['grade']} for the "
                    f"{ordinal(congress)} Congress, based on vote attendance, bills written and bills supported.")
+    if m["score"] is None:
+        description = (f"{m['name']} ({party}, {district(m)}) has no grade for the {ordinal(congress)} Congress yet. "
+                       f"Grades appear once a member has roll-call votes on record.")
 
     attendance = (f"Voted on {v['eligible'] - v['missed']} of {v['eligible']} roll calls "
                   f"({pct(m['attendance'])}); missed {v['missed']}."
@@ -443,14 +456,17 @@ def member_page(m, data, ctx):
                        "eligible for fewer roll calls.")
     no_bills = "Bill data is not available for this member yet."
     if b:
-        sponsored = (f"Sponsored {plural(b['sponsored'], 'bill')} and joint resolutions. Legislative "
-                     f"progress: {more_than(m['pctl']['sponsored'], peers)}.")
+        sponsored = f"Sponsored {plural(b['sponsored'], 'bill')} and joint resolutions."
+        if m["pctl"]["sponsored"] is not None:
+            sponsored += f" Legislative progress: {more_than(m['pctl']['sponsored'], peers)}."
         if b["resolutions"]:
             sponsored += f" (Also {plural(b['resolutions'], 'simple resolution')}, not graded.)"
         stages = '<div class="stages">' + "".join(
             f"<div><b>{b['stages'][k]}</b>{n}</div>" for k, n in STAGE_NAMES.items()) + "</div>"
-        cosponsored = (f"Cosponsored {plural(b['cosponsored'], 'bill')}, "
-                       f"{more_than(m['pctl']['cosponsored'], peers)}.")
+        cosponsored = f"Cosponsored {plural(b['cosponsored'], 'bill')}"
+        if m["pctl"]["cosponsored"] is not None:
+            cosponsored += f", {more_than(m['pctl']['cosponsored'], peers)}"
+        cosponsored += "."
         notable = "".join(
             f'<li><span class="tag">{STAGE_NAMES[n["stage"]]}</span>'
             f'<a href="{e(n["url"])}" target="_blank" rel="noopener">{e(n["id"])}: {e(n["title"])}</a></li>'
@@ -637,7 +653,9 @@ MEMBER_TABLE_HEAD = ('<thead><tr><th>Member</th><th>Seat</th><th>Party</th><th>G
 
 
 def state_page(code, ctx, data):
-    ms = ctx["state"][code]
+    ms = ctx["state"][code]  # graded members, highest score first
+    everyone = ctx["everyone"][code]
+    ungraded = [m for m in everyone if m["score"] is None]
     name = STATES[code]
     ranking = state_ranking(ctx)
     rank = ranking.index(code) + 1
@@ -647,7 +665,7 @@ def state_page(code, ctx, data):
     reps = [m for m in ms if m["chamber"] == "House"]
     words = {"Democrat": "Democrat", "Republican": "Republican", "Independent": "independent"}
     split = and_list(plural(n, words[p]) for p in words
-                     for n in [sum(1 for m in ms if m["party"] == p)] if n)
+                     for n in [sum(1 for m in everyone if m["party"] == p)] if n)
     missed = sum(m["votes"]["missed"] for m in ms)
     eligible = sum(m["votes"]["eligible"] for m in ms)
     sponsored = sum(m["bills"]["sponsored"] for m in ms if m["bills"])
@@ -655,12 +673,14 @@ def state_page(code, ctx, data):
     passed = sum(m["bills"]["stages"]["passed"] for m in ms if m["bills"])
     best, worst = ms[0], ms[-1]
     congress = ordinal(data["congress"])
-    seats = [plural(len(senators), "senator")] if senators else []
-    seats += [plural(len(reps), "representative")] if reps else []
+    n_senators = sum(1 for m in everyone if m["chamber"] == "Senate")
+    n_reps = len(everyone) - n_senators
+    seats = [plural(n_senators, "senator")] if n_senators else []
+    seats += [plural(n_reps, "representative")] if n_reps else []
     e = escape
 
     paras = [
-        f"{name} sends {len(ms)} members to the {congress} Congress: {' and '.join(seats)}. "
+        f"{name} sends {len(everyone)} members to the {congress} Congress: {' and '.join(seats)}. "
         f"The delegation is made up of {split}.",
         f"The delegation's average score is {avg:.0f} out of 100, {a_grade(letter_of(avg))}. That ranks {name} "
         f"{ordinal(rank)} of the {len(ranking)} states, and it is "
@@ -687,7 +707,12 @@ def state_page(code, ctx, data):
         paras.append(f"{' and '.join(e(m['name']) for m in flagged)} took office partway through this Congress, "
                      f"so {'their grades cover' if len(flagged) > 1 else 'that grade covers'} a shorter record.")
 
-    rows = "".join(member_row(m, "../") for m in ms)
+    if ungraded:
+        paras.append(f"{and_list(e(m['name']) for m in ungraded)} {'have' if len(ungraded) > 1 else 'has'} no "
+                     f"roll-call votes on record yet, so {'they have' if len(ungraded) > 1 else 'there is'} no grade "
+                     f"and {'are' if len(ungraded) > 1 else 'that member is'} left out of the averages.")
+
+    rows = "".join(member_row(m, "../") for m in everyone)
     body = f"""<p class="eyebrow">State delegation · {congress} Congress</p>
     <h1>{name}</h1>
     {"".join(f"<p>{p}</p>" for p in paras)}
@@ -696,7 +721,7 @@ def state_page(code, ctx, data):
     <p class="fineprint">Members are listed from highest to lowest score. "Bills" counts bills and joint resolutions
     sponsored; "Laws" counts how many of those became law. Updated {e(data['generated'])}.
     <a href="../methodology.html">How grades are calculated</a> · <a href="./">All states</a></p>"""
-    desc = (f"Report card for {possessive(name)} {len(ms)} members of Congress: grades, vote attendance and "
+    desc = (f"Report card for {possessive(name)} {len(everyone)} members of Congress: grades, vote attendance and "
             f"bills for each senator and representative in the {congress} Congress.")
     return page_shell("../", f"states/{code.lower()}.html", f"{name} congressional delegation report card", desc, body)
 
@@ -707,9 +732,9 @@ def states_index(ctx, data):
         ms = ctx["state"][c]
         a = statistics.mean(m["score"] for m in ms)
         att = 1 - sum(m["votes"]["missed"] for m in ms) / sum(m["votes"]["eligible"] for m in ms)
-        rows.append(f'<tr><td>{i}</td><td><a href="{c.lower()}.html">{STATES[c]}</a></td><td>{len(ms)}</td>'
+        rows.append(f'<tr><td>{i}</td><td><a href="{c.lower()}.html">{STATES[c]}</a></td><td>{len(ctx["everyone"][c])}</td>'
                     f'<td class="g-{letter_of(a)[0]}"><b>{letter_of(a)}</b></td><td>{a:.1f}</td><td>{pct(att)}</td></tr>')
-    others = [m for c in sorted(ctx["state"]) if c in DELEGATE_STATES for m in ctx["state"][c]]
+    others = [m for c in sorted(ctx["everyone"]) if c in DELEGATE_STATES for m in ctx["everyone"][c]]
     other_list = "".join(f'<li><a href="../members/{m["id"]}.html">{escape(m["name"])}</a>, '
                          f'{state_name(m["state"])} ({m["grade"]})</li>' for m in others)
     body = f"""<p class="eyebrow">{ordinal(data['congress'])} Congress</p>

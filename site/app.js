@@ -56,15 +56,18 @@ function percentileScorer(getValue) {
 const fromPercentile = (p) =>
   p == null ? null : GRADING.percentileFloor + (p * (100 - GRADING.percentileFloor)) / 100;
 
+// Members with no roll-call votes yet get no grade, and other members aren't ranked against
+// them. Otherwise everyone sworn in on January 3 would show an F until the first votes are posted.
 function computeGrades() {
-  const sponsorScore = percentileScorer((m) => (m.bills ? legislativePoints(m.bills) : null));
-  const cosponsorScore = percentileScorer((m) => (m.bills ? m.bills.cosponsored : null));
+  const ranked = (m) => m.bills && m.votes.eligible;
+  const sponsorScore = percentileScorer((m) => (ranked(m) ? legislativePoints(m.bills) : null));
+  const cosponsorScore = percentileScorer((m) => (ranked(m) ? m.bills.cosponsored : null));
   for (const m of members) {
     const v = m.votes;
     m.attendance = v.eligible ? 1 - v.missed / v.eligible : null;
     m.pctl = { sponsored: sponsorScore(m), cosponsored: cosponsorScore(m) };
     m.delegate = m.chamber === "House" && DELEGATE_STATES.has(m.state);
-    m.partial = !m.delegate && v.eligible < v.chamberTotal * GRADING.partialTerm;
+    m.partial = !m.delegate && v.eligible > 0 && v.eligible < v.chamberTotal * GRADING.partialTerm;
     m.scores = {
       attendance: m.attendance == null ? null
         : clamp(((m.attendance - GRADING.attendanceFloor) / (1 - GRADING.attendanceFloor)) * 100),
@@ -265,11 +268,11 @@ function openCard(id) {
         + (m.id === SPEAKER_ID ? " By custom the Speaker votes only occasionally; votes skipped as Speaker are not counted against them." : "")
         + (m.delegate ? " Delegates may vote only in the Committee of the Whole, so they are eligible for fewer roll calls." : "")}
       ${subject("sponsored", m, b
-        ? `Sponsored ${b.sponsored} bill${b.sponsored === 1 ? "" : "s"} and joint resolutions, more legislative progress than ${Math.round(m.pctl.sponsored ?? 0)}% of ${chamberWord}.${b.resolutions ? ` (Also ${b.resolutions} simple resolution${b.resolutions === 1 ? "" : "s"}, not graded.)` : ""}`
+        ? `Sponsored ${b.sponsored} bill${b.sponsored === 1 ? "" : "s"} and joint resolutions${m.pctl.sponsored == null ? "" : `, more legislative progress than ${Math.round(m.pctl.sponsored)}% of ${chamberWord}`}.${b.resolutions ? ` (Also ${b.resolutions} simple resolution${b.resolutions === 1 ? "" : "s"}, not graded.)` : ""}`
         : noBills,
         b ? `<div class="stages">${Object.entries(stageNames).map(([k, n]) => `<div><b>${b.stages[k]}</b>${n}</div>`).join("")}</div>` : "")}
       ${subject("cosponsored", m, b
-        ? `Cosponsored ${b.cosponsored} bills, more than ${Math.round(m.pctl.cosponsored ?? 0)}% of ${chamberWord}.`
+        ? `Cosponsored ${b.cosponsored} bills${m.pctl.cosponsored == null ? "" : `, more than ${Math.round(m.pctl.cosponsored)}% of ${chamberWord}`}.`
         : noBills)}
     </div>
     ${b && b.notable.length ? `<div class="advanced"><h4>Bills that advanced</h4><ul class="notable">

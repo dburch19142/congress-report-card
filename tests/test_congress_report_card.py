@@ -373,9 +373,12 @@ def test_09_data_integrity(page: Page):
     notable_urls = [n["url"] for m in members if m.get("bills") for n in m["bills"]["notable"]]
     assert [url for url in notable_urls if not url.startswith("https://www.congress.gov/")] == []
 
-    # With default weights everyone gets a real letter grade
-    assert failing(lambda m: m["grade"] in GRADE_ORDER[:-1]) == []
-    assert failing(lambda m: 0 <= m["score"] <= 100) == []
+    # With default weights everyone who could vote gets a real letter grade; new members with
+    # no roll calls yet show a dash, and most members must have a grade
+    voted = lambda m: m["votes"]["eligible"] > 0
+    assert failing(lambda m: m["grade"] in GRADE_ORDER[:-1] if voted(m) else m["grade"] == "—") == []
+    assert failing(lambda m: 0 <= m["score"] <= 100 if voted(m) else m["score"] is None) == []
+    assert sum(1 for m in members if voted(m)) > len(members) / 2
 
 
 def test_10_more_interactions(page: Page):
@@ -497,7 +500,7 @@ def test_12_search_by_zip_code(page: Page):
 
 def test_13_member_page_share_image_and_badge(page: Page):
     # What the home page says about the first few members
-    sample = page.evaluate("""() => window.REPORT_DATA.members.slice(0, 5)
+    sample = page.evaluate("""() => window.REPORT_DATA.members.filter((m) => m.score !== null).slice(0, 5)
         .map((m) => ({ id: m.id, name: m.name, grade: m.grade }))""")
 
     # The member pages are graded by build_pages.py; they must agree with the home page

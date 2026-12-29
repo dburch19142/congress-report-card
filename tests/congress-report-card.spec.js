@@ -332,9 +332,11 @@ test('09 Data integrity', async ({ page }) => {
   const notableUrls = members.flatMap((m) => (m.bills ? m.bills.notable : [])).map((n) => n.url);
   expect(notableUrls.filter((url) => !/^https:\/\/www\.congress\.gov\//.test(url))).toEqual([]);
 
-  // With default weights everyone gets a real letter grade
-  expect(failing((m) => GRADE_ORDER.slice(0, -1).includes(m.grade))).toEqual([]);
-  expect(failing((m) => m.score >= 0 && m.score <= 100)).toEqual([]);
+  // With default weights everyone who could vote gets a real letter grade; new members with
+  // no roll calls yet show a dash, and most members must have a grade
+  expect(failing((m) => (m.votes.eligible ? GRADE_ORDER.slice(0, -1).includes(m.grade) : m.grade === '—'))).toEqual([]);
+  expect(failing((m) => (m.votes.eligible ? m.score >= 0 && m.score <= 100 : m.score === null))).toEqual([]);
+  expect(members.filter((m) => m.votes.eligible).length).toBeGreaterThan(members.length / 2);
 });
 
 test('10 More interactions', async ({ page }) => {
@@ -432,8 +434,8 @@ test('12 Search by ZIP code', async ({ page }) => {
 
 test('13 Member page, share image and badge', async ({ page, request }) => {
   // What the home page says about the first few members
-  const sample = await page.evaluate(() => window.REPORT_DATA.members.slice(0, 5)
-    .map((m) => ({ id: m.id, name: m.name, grade: m.grade })));
+  const sample = await page.evaluate(() => window.REPORT_DATA.members.filter((m) => m.score !== null)
+    .slice(0, 5).map((m) => ({ id: m.id, name: m.name, grade: m.grade })));
 
   // The member pages are graded by build_pages.py; they must agree with the home page
   for (const m of sample) {
