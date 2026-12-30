@@ -63,6 +63,11 @@ class Comparisons {
       (byParty['${m.chamber}|${m.party}'] ??= []).add(g);
       (byState[m.state] ??= []).add(g);
     }
+    final ungraded = graded.where((g) => g.score == null).toList()
+      ..sort((a, b) => a.member.last.compareTo(b.member.last));
+    for (final g in [...withGrade, ...ungraded]) {
+      (delegations[g.member.state] ??= []).add(g);
+    }
     for (final entry in byChamber.entries) {
       // Full-term voting members set the "typical member" figures.
       final full =
@@ -93,6 +98,10 @@ class Comparisons {
   final byParty = <String, List<Graded>>{};
   final byState = <String, List<Graded>>{};
   final medians = <String, ChamberMedians>{};
+
+  /// Everyone from each state: graded members, highest score first, then
+  /// those without a grade yet.
+  final delegations = <String, List<Graded>>{};
 
   /// State codes (not DC or the territories), best average first.
   late final List<String> states;
@@ -146,16 +155,20 @@ class Comparisons {
 
     final delegation = byState[m.state] ?? const <Graded>[];
     if (delegation.length > 1) {
-      final senators = delegation.where((x) => x.member.isSenator).length;
-      final reps = delegation.length - senators;
+      final everyone = delegations[m.state]!;
+      final senators = everyone.where((x) => x.member.isSenator).length;
+      final reps = everyone.length - senators;
       final seats = [
         if (senators > 0) plural(senators, 'senator'),
         if (reps > 0) plural(reps, 'representative'),
       ];
       final avg = average(m.state);
       final best = delegation.first;
-      out.add('${stateName(m.state)} has ${delegation.length} members of '
-          'Congress (${seats.join(' and ')}). Their average score is '
+      final whose = everyone.length == delegation.length
+          ? 'Their average score'
+          : 'The average score of those with a grade';
+      out.add('${stateName(m.state)} has ${everyone.length} members of '
+          'Congress (${seats.join(' and ')}). $whose is '
           '${avg.round()}, ${aGrade(letterOf(avg))}. '
           '${identical(best, g) ? '$last has the highest score in the delegation.' : '$last has the ${ordinal(delegation.indexOf(g) + 1)}-highest score in the delegation; the highest is ${best.member.name}, with ${aGrade(best.grade)}.'}');
     }
@@ -202,12 +215,16 @@ class Comparisons {
   List<String> aboutState(String state) {
     final ms = byState[state] ?? const <Graded>[];
     if (ms.isEmpty) return const [];
+    final everyone = delegations[state]!;
+    final ungraded = everyone.where((g) => g.score == null).toList();
     final name = stateName(state);
     final senators = ms.where((g) => g.member.isSenator).toList();
     final reps = ms.where((g) => !g.member.isSenator).toList();
+    final senateSeats = everyone.where((g) => g.member.isSenator).length;
+    final houseSeats = everyone.length - senateSeats;
     final seats = [
-      if (senators.isNotEmpty) plural(senators.length, 'senator'),
-      if (reps.isNotEmpty) plural(reps.length, 'representative'),
+      if (senateSeats > 0) plural(senateSeats, 'senator'),
+      if (houseSeats > 0) plural(houseSeats, 'representative'),
     ];
     final words = {
       'Democrat': 'Democrat',
@@ -216,8 +233,8 @@ class Comparisons {
     };
     final split = [
       for (final p in words.keys)
-        if (ms.any((g) => g.member.party == p))
-          plural(ms.where((g) => g.member.party == p).length, words[p]!)
+        if (everyone.any((g) => g.member.party == p))
+          plural(everyone.where((g) => g.member.party == p).length, words[p]!)
     ];
     final avg = average(state), national = nationalAverage;
     final missed = ms.fold<int>(0, (a, g) => a + g.member.votes.missed);
@@ -227,7 +244,7 @@ class Comparisons {
     final laws =
         ms.fold<int>(0, (a, g) => a + (g.member.bills?.stages['law'] ?? 0));
     final out = [
-      '$name sends ${ms.length} members to Congress: ${seats.join(' and ')}. '
+      '$name sends ${everyone.length} members to Congress: ${seats.join(' and ')}. '
           'The delegation is made up of ${_andList(split)}.',
       "The delegation's average score is ${avg.round()} out of 100, "
           '${aGrade(letterOf(avg))}. That ranks $name '
@@ -246,6 +263,13 @@ class Comparisons {
           '${mean([for (final g in senators) g.score!]).round()} and its House '
           'members average ${mean([for (final g in reps) g.score!]).round()}. '
           'Each group is ranked only against its own chamber.');
+    }
+    if (ungraded.isNotEmpty) {
+      final many = ungraded.length > 1;
+      out.add('${_andList([for (final g in ungraded) g.member.name])} '
+          '${many ? 'have' : 'has'} no roll-call votes on record yet, so '
+          '${many ? 'they have' : 'there is'} no grade and '
+          '${many ? 'are' : 'that member is'} left out of the averages.');
     }
     return out;
   }

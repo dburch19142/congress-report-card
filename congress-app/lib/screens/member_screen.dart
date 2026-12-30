@@ -68,7 +68,8 @@ class MemberScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     var attendance = v.eligible == 0
-        ? 'No roll-call votes recorded this Congress.'
+        ? 'No roll-call votes recorded this Congress. Grades appear once a '
+            'member has roll-call votes on record.'
         : 'Voted on ${v.eligible - v.missed} of ${v.eligible} roll calls '
             '(${percent(g.attendance!)}); missed ${v.missed}.';
     if (m.id == speakerId) {
@@ -82,14 +83,21 @@ class MemberScreen extends StatelessWidget {
 
     var sponsored = _noBills;
     if (b != null) {
+      final rank = g.percentiles[Subject.sponsored];
       sponsored = 'Sponsored ${_plural(b.sponsored, 'bill')} and joint '
-          'resolutions, more legislative progress than '
-          '${(g.percentiles[Subject.sponsored] ?? 0).round()}% of '
-          '$chamberWord.';
+          'resolutions'
+          '${rank == null ? '' : ', more legislative progress than ${rank.round()}% of $chamberWord'}.';
       if (b.resolutions > 0) {
         sponsored += ' (Also ${_plural(b.resolutions, 'simple resolution')}, '
             'not graded.)';
       }
+    }
+
+    var cosponsored = _noBills;
+    if (b != null) {
+      final rank = g.percentiles[Subject.cosponsored];
+      cosponsored = 'Cosponsored ${_plural(b.cosponsored, 'bill')}'
+          '${rank == null ? '' : ', more than ${rank.round()}% of $chamberWord'}.';
     }
 
     return ListView(
@@ -142,11 +150,7 @@ class MemberScreen extends StatelessWidget {
           graded: g,
           subject: Subject.cosponsored,
           weight: store.weights[Subject.cosponsored],
-          detail: b == null
-              ? _noBills
-              : 'Cosponsored ${b.cosponsored} bills, more than '
-                  '${(g.percentiles[Subject.cosponsored] ?? 0).round()}% of '
-                  '$chamberWord.',
+          detail: cosponsored,
         ),
         if (b != null && b.notable.isNotEmpty) ...[
           Padding(

@@ -160,10 +160,17 @@ double? Function(Member) _percentileScorer(
 double? _fromPercentile(double? p) =>
     p == null ? null : percentileFloor + p * (100 - percentileFloor) / 100;
 
+/// Members with no roll-call votes yet get no grade, and other members aren't
+/// ranked against them. Otherwise everyone sworn in on January 3 would show an
+/// F until the first votes are posted.
 List<Graded> gradeMembers(List<Member> members, Weights weights) {
-  final sponsorRank = _percentileScorer(
-      members, (m) => m.bills == null ? null : legislativePoints(m.bills!));
-  final cosponsorRank = _percentileScorer(members, (m) => m.bills?.cosponsored);
+  Bills? ranked(Member m) => m.votes.eligible > 0 ? m.bills : null;
+  final sponsorRank = _percentileScorer(members, (m) {
+    final bills = ranked(m);
+    return bills == null ? null : legislativePoints(bills);
+  });
+  final cosponsorRank =
+      _percentileScorer(members, (m) => ranked(m)?.cosponsored);
 
   return members.map((m) {
     final v = m.votes;
@@ -194,7 +201,9 @@ List<Graded> gradeMembers(List<Member> members, Weights weights) {
       attendance: attendance,
       percentiles: percentiles,
       scores: scores,
-      partial: !m.isDelegate && v.eligible < v.chamberTotal * partialTerm,
+      partial: !m.isDelegate &&
+          v.eligible > 0 &&
+          v.eligible < v.chamberTotal * partialTerm,
       score: weight == 0 ? null : total / weight,
     );
   }).toList();

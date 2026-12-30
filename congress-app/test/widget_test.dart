@@ -85,6 +85,14 @@ final _members = [
       eligible: 200, missed: 40, chamberTotal: 200, cosponsored: 5),
 ];
 
+// Just sworn in: no roll calls yet, so no grade, and nobody else's changes.
+final _newMembers = [
+  _member('N000006', 'Nia Newcomb', 'House', 'GA', 'Democrat',
+      district: 7, eligible: 0, cosponsored: 2),
+  _member('N000007', 'Noel Newell', 'Senate', 'AK', 'Republican',
+      eligible: 0, chamberTotal: 200),
+];
+
 const _feed = '''<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>Congress Report Card weekly digest</title>
 <item>
@@ -101,12 +109,16 @@ const _feed = '''<?xml version="1.0" encoding="UTF-8"?>
 </channel></rss>''';
 
 class FakeData implements ReportData {
+  FakeData([this.members]);
+
+  final List<Member>? members;
+
   @override
   Future<Report> report({bool refresh = false}) async => Report(
         congress: 119,
         generated: '2026-10-07 16:22 UTC',
         hasBills: true,
-        members: _members,
+        members: members ?? _members,
       );
 
   @override
@@ -216,6 +228,25 @@ void main() {
       expect(graded['Charlie']!.partial, isTrue);
       expect(graded['Alpha']!.partial, isFalse);
       expect(percent(graded['Delta']!.attendance!), '98.0%');
+    });
+
+    test('members with no votes yet get no grade', () {
+      final before = gradeMembers(_members, defaultWeights);
+      final after =
+          gradeMembers([..._members, ..._newMembers], defaultWeights);
+      for (final (i, g) in before.indexed) {
+        expect(after[i].score, g.score, reason: g.member.name);
+      }
+      const billsOnly = Weights(attendance: 0, sponsored: 60, cosponsored: 40);
+      for (final weights in [defaultWeights, billsOnly]) {
+        final graded = gradeMembers([..._members, ..._newMembers], weights);
+        for (final g in graded.skip(_members.length)) {
+          expect(g.score, isNull);
+          expect(g.grade, noGrade);
+          expect(g.partial, isFalse);
+          expect(g.percentiles.values, everyElement(isNull));
+        }
+      }
     });
 
     test('letter cut-offs', () {
@@ -392,12 +423,34 @@ void main() {
           georgia[0], contains('2 Democrats, 1 Republican and 1 independent'));
       expect(georgia[1], contains('ranks Georgia 2nd of the 2 states'));
     });
+
+    test('members without a grade are listed but not averaged', () async {
+      final store = ReportStore(FakeData([..._members, ..._newMembers]));
+      await store.load();
+      final compare = store.compare;
+      expect(compare.average('GA'), closeTo(67.0, 0.1));
+      expect(compare.delegations['GA']!.map((g) => g.member.last),
+          ['Alpha', 'Delta', 'Bravo', 'Echo', 'Newcomb']);
+      expect(compare.about(store.byId('N000006')!), isEmpty);
+      expect(
+          compare.about(store.byId('A000001')!)[1],
+          startsWith('Georgia has 5 members of Congress (2 senators and 3 '
+              'representatives). The average score of those with a grade is '
+              '67, a D+.'));
+      final georgia = compare.aboutState('GA');
+      expect(georgia.first, contains('Georgia sends 5 members'));
+      expect(georgia.first, contains('3 Democrats'));
+      expect(
+          georgia.last,
+          'Nia Newcomb has no roll-call votes on record yet, so there is no '
+          'grade and that member is left out of the averages.');
+    });
   });
 
   group('screens', () {
-    Future<void> pumpApp(WidgetTester tester) async {
+    Future<void> pumpApp(WidgetTester tester, [List<Member>? members]) async {
       HttpOverrides.global = _PhotoOverrides();
-      await tester.pumpWidget(ReportCardApp(data: FakeData()));
+      await tester.pumpWidget(ReportCardApp(data: FakeData(members)));
       await tester.pumpAndSettle();
     }
 
@@ -445,6 +498,22 @@ void main() {
       expect(find.text('40% of grade'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('HR 1: Example Act'), 200);
       expect(find.text('Became law'), findsWidgets);
+    });
+
+    testWidgets('a member with no votes yet shows a dash', (tester) async {
+      await pumpApp(tester, [..._members, ..._newMembers]);
+      await tester.enterText(find.byType(TextField), 'newcomb');
+      await tester.pumpAndSettle();
+      expect(_gradeOf(tester, 'Nia Newcomb'), noGrade);
+      expect(find.text('No votes recorded'), findsOneWidget);
+      expect(find.text('Partial term'), findsNothing);
+
+      await tester.tap(find.text('Nia Newcomb'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Grades appear once a member'),
+          findsOneWidget);
+      expect(find.text('Sponsored 0 bills and joint resolutions.'),
+          findsOneWidget);
     });
 
     testWidgets('moving a weight regrades the list', (tester) async {

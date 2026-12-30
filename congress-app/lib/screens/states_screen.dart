@@ -44,7 +44,7 @@ class _StatesScreenState extends State<StatesScreen> {
   Widget _list(BuildContext context) {
     final compare = widget.store.compare;
     final others = [
-      for (final entry in compare.byState.entries)
+      for (final entry in compare.delegations.entries)
         if (delegateStates.contains(entry.key)) ...entry.value
     ];
     final small = Theme.of(context).textTheme.bodySmall;
@@ -68,7 +68,7 @@ class _StatesScreenState extends State<StatesScreen> {
               ),
               title: Text(stateName(state)),
               subtitle: Text(
-                '${plural(compare.byState[state]!.length, 'member')} · average '
+                '${plural(compare.delegations[state]!.length, 'member')} · average '
                 '${compare.average(state).toStringAsFixed(1)}',
               ),
               trailing: GradeBadge(letterOf(compare.average(state)), size: 40),
@@ -94,7 +94,8 @@ class _StatesScreenState extends State<StatesScreen> {
   }
 }
 
-/// One state's delegation: a summary and every member, best score first.
+/// One state's delegation: a summary and every member, best score first, then
+/// those without a grade yet.
 class StateScreen extends StatelessWidget {
   const StateScreen({super.key, required this.store, required this.state});
 
@@ -107,7 +108,7 @@ class StateScreen extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final compare = store.compare;
-        final members = compare.byState[state] ?? const <Graded>[];
+        final members = compare.delegations[state] ?? const <Graded>[];
         return Scaffold(
           appBar: AppBar(title: Text(stateName(state))),
           body: ListView(
